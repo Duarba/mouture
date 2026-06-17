@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Mouture</title>
+<style>
+  :root{
+    --bg:#0a0a0a;
+    --fg:#f0f0f0;
+    --muted:#555;
+    --border:#2a2a2a;
+    --panel:#111;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;}
+  body{
+    background:var(--bg);
+    color:var(--fg);
+    font-family:system-ui,-apple-system,"SF Pro",sans-serif;
+    -webkit-font-smoothing:antialiased;
+    user-select:none;
+    -webkit-user-select:none;
+  }
+
+  /* ---- Deck / carrousel cube ---- */
+  .deck{
+    position:fixed; inset:0;
+    perspective:1200px;
+    overflow:hidden;
+    touch-action:none;
+  }
+  .panel{
+    position:absolute; inset:0;
+    max-width:480px; margin:0 auto;
+    padding:max(26px,env(safe-area-inset-top)) 24px max(74px,calc(env(safe-area-inset-bottom) + 56px)) 24px;
+    display:flex; flex-direction:column;
+    backface-visibility:hidden;
+    -webkit-backface-visibility:hidden;
+    transform-origin:center center;
+    will-change:transform,opacity;
+  }
+  .deck.animating .panel{
+    transition:transform .44s cubic-bezier(.22,.61,.36,1), opacity .44s ease;
+  }
+
+  .label{
+    font-size:11px; letter-spacing:.24em; text-transform:uppercase;
+    color:var(--muted); font-weight:500;
+  }
+
+  /* ---- Brand + page title ---- */
+  .brand{
+    text-align:center; font-size:14px; font-weight:500;
+    letter-spacing:.5em; text-transform:uppercase; color:var(--fg);
+    padding-left:.5em;
+  }
+  .brand::before{
+    content:""; display:block; width:5px;height:5px;border-radius:50%;
+    background:var(--fg); margin:0 auto 12px; opacity:.85;
+  }
+  .ptitle{
+    text-align:center; margin-top:14px; margin-bottom:6px;
+    font-size:12px; letter-spacing:.22em; text-transform:uppercase;
+    color:#7a7a7a; font-weight:500;
+  }
+
+  /* ---- Scrubbers ---- */
+  .scrubbers{
+    flex:1; display:flex; flex-direction:column;
+    justify-content:center; gap:14px; padding:8px 0;
+  }
+  .scrubber{
+    padding:22px 4px 20px; cursor:ew-resize;
+    touch-action:none; border-radius:16px;
+    transition:background .18s ease;
+  }
+  .scrubber.dragging{ background:#101010; }
+  .scrubber .label{ display:block; text-align:center; margin-bottom:12px; }
+  .valrow{ display:flex; align-items:center; justify-content:center; gap:18px; }
+  .valrow .chev{
+    font-size:20px; color:#333; line-height:1;
+    transition:color .18s ease;
+  }
+  .scrubber.dragging .chev{ color:var(--fg); }
+  .val{
+    font-size:46px; font-weight:500; letter-spacing:.005em; line-height:1;
+    text-align:center; font-variant-numeric:tabular-nums;
+  }
+  .val .unit{ font-size:18px; color:var(--muted); font-weight:500; margin-left:4px; }
+  .sub{
+    text-align:center; margin-top:8px; font-size:13px;
+    color:var(--muted); letter-spacing:.06em; font-variant-numeric:tabular-nums;
+  }
+  .track{
+    height:2px; background:var(--border); border-radius:2px;
+    margin-top:18px; overflow:hidden;
+  }
+  .track .fill{
+    height:100%; background:var(--fg); width:50%; border-radius:2px;
+    transition:width .12s ease-out;
+  }
+  .scrubber.dragging .track .fill{ transition:none; }
+
+  /* ---- Ratio ---- */
+  .ratio{
+    display:flex; align-items:center; justify-content:space-between;
+    border-top:1px solid var(--border); margin-top:8px; padding-top:20px;
+  }
+  .ratio .stepper{ display:flex; align-items:center; gap:18px; }
+  .ratio button{
+    width:40px;height:40px; border:1px solid var(--border); background:transparent;
+    color:var(--fg); border-radius:50%; font-size:22px; font-weight:400;
+    font-family:inherit; cursor:pointer; display:flex;align-items:center;justify-content:center;
+    line-height:1; transition:border-color .15s ease;
+  }
+  .ratio button:active{ border-color:var(--fg); }
+  .ratio .rval{ min-width:74px; text-align:center; font-size:20px; font-weight:500; }
+  .ratio .rval .unit{ font-size:12px; color:var(--muted); margin-left:3px; }
+
+  /* ---- People page ---- */
+  .section{ margin-top:26px; }
+  .section .label{ display:block; margin-bottom:16px; }
+  .pills{ display:flex; flex-wrap:wrap; gap:12px; }
+  .pills.persons button{ width:46px;height:46px;border-radius:50%; }
+  .pills button{
+    border:1px solid var(--border); background:transparent; color:var(--fg);
+    font-family:inherit; font-size:15px;font-weight:500; cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    transition:background .15s ease,color .15s ease,border-color .15s ease;
+  }
+  .pills.cups button{ flex:1;min-width:64px;height:46px;border-radius:24px; font-size:13px;letter-spacing:.04em; }
+  .pills button.active{ background:var(--fg);color:#0a0a0a;border-color:var(--fg); }
+  .cards{ display:flex;gap:14px;margin-top:34px; }
+  .card{
+    flex:1; border:1px solid var(--border); border-radius:16px;
+    padding:22px 16px; text-align:center; background:var(--panel);
+  }
+  .card .label{ display:block; margin-bottom:14px; }
+  .card .big{ font-size:32px;font-weight:500;line-height:1; font-variant-numeric:tabular-nums; }
+  .card .big .unit{ font-size:15px;color:var(--muted);margin-left:2px; }
+  .card .sub{ margin-top:8px; }
+
+  /* ---- Dots ---- */
+  .dots{
+    position:fixed; left:0; right:0;
+    bottom:max(22px,env(safe-area-inset-bottom));
+    display:flex; justify-content:center; gap:12px;
+    z-index:10;
+  }
+  .dot{
+    width:7px;height:7px;border-radius:50%;
+    background:var(--border); border:none; padding:0; cursor:pointer;
+    transition:background .2s ease, transform .2s ease;
+  }
+  .dot.active{ background:var(--fg); transform:scale(1.15); }
+</style>
+</head>
+<body>
+
+<div class="deck" id="deck">
+  <section class="panel" data-page="0" data-method="filtre"></section>
+  <section class="panel" data-page="1" data-method="piston"></section>
+  <section class="panel" data-page="2" data-people></section>
+</div>
+
+<div class="dots" id="dots"></div>
+
+<script>
+"use strict";
+
+/* ---------- Constantes café ---------- */
+const FLOW = 2.7;            // g/seconde — moulin Wilfa SVART Aroma
+const WATER_MIN = 100, WATER_MAX = 2000, WATER_STEP = 10;
+const COFFEE_MIN = 6, COFFEE_MAX = 110;   // grammes (interne, contrôle mouture)
+const RATIO_MIN = 40, RATIO_MAX = 80, RATIO_STEP = 1;
+const SNAP = [250, 300, 500, 750, 1000];
+const METHOD_NAME = { filtre:'Filtre / V60', piston:'Piston' };
+
+/* ---------- État ---------- */
+const state = {
+  water: 500,                       // mL — partagé entre les deux méthodes
+  ratio: { filtre: 60, piston: 75 },
+};
+const coffeeFromWater = (w, r) => (w / 1000) * r;
+const waterFromCoffee = (c, r) => (c / r) * 1000;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const roundStep = (v, step) => Math.round(v / step) * step;
+
+/* ============================================================
+   SCRUBBER — glisser horizontal sur la grande valeur
+   ============================================================ */
+class Scrubber {
+  constructor(el, opts){
+    this.el = el;
+    this.min = opts.min; this.max = opts.max; this.step = opts.step;
+    this.pxPerStep = opts.pxPerStep;
+    this.fill = opts.fill;
+    this.value = opts.value;
+    this.onChange = opts.onChange;
+    this.onRelease = opts.onRelease;
+    this.dragging = false;
+    this._bind();
+  }
+  setValue(v, fromUser){
+    v = clamp(roundStep(v, this.step), this.min, this.max);
+    if (v === this.value){ return; }
+    this.value = v;
+    if (fromUser && this.onChange) this.onChange(v);
+  }
+  paint(){
+    if (this.fill){
+      const pct = (this.value - this.min) / (this.max - this.min) * 100;
+      this.fill.style.width = clamp(pct, 0, 100) + '%';
+    }
+  }
+  _x(e){ return (e.touches ? e.touches[0] : e).clientX; }
+  _bind(){
+    const down = e => {
+      e.preventDefault(); e.stopPropagation();
+      this.dragging = true; this.el.classList.add('dragging');
+      this._startX = this._x(e); this._startVal = this.value;
+    };
+    const move = e => {
+      if (!this.dragging) return;
+      e.preventDefault();
+      const dx = this._x(e) - this._startX;
+      this.setValue(this._startVal + (dx / this.pxPerStep) * this.step, true);
+    };
+    const up = () => {
+      if (!this.dragging) return;
+      this.dragging = false; this.el.classList.remove('dragging');
+      if (this.onRelease) this.onRelease();
+    };
+    this.el.addEventListener('mousedown', down);
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+    this.el.addEventListener('touchstart', down, {passive:false});
+    window.addEventListener('touchmove', move, {passive:false});
+    window.addEventListener('touchend', up);
+    this.el.addEventListener('wheel', e => {
+      e.preventDefault();
+      const dir = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : -e.deltaY) < 0 ? -1 : 1;
+      this.setValue(this.value + dir * this.step, true);
+    }, {passive:false});
+  }
+}
+
+/* ============================================================
+   CONSTRUCTION DES PANNEAUX
+   ============================================================ */
+const brewPanels = [];
+
+function buildBrew(panelEl, method){
+  panelEl.innerHTML = `
+    <div class="brand">Mouture</div>
+    <div class="ptitle">${METHOD_NAME[method]}</div>
+    <div class="scrubbers">
+      <div class="scrubber" data-kind="water">
+        <span class="label">Eau</span>
+        <div class="valrow">
+          <span class="chev">‹</span>
+          <div class="val"><span class="js-water">500</span><span class="unit">mL</span></div>
+          <span class="chev">›</span>
+        </div>
+        <div class="track"><div class="fill js-waterfill"></div></div>
+      </div>
+      <div class="scrubber" data-kind="grind">
+        <span class="label">Mouture</span>
+        <div class="valrow">
+          <span class="chev">‹</span>
+          <div class="val">~<span class="js-grind">11</span><span class="unit">sec</span></div>
+          <span class="chev">›</span>
+        </div>
+        <div class="sub">~<span class="js-gram">30</span> g</div>
+        <div class="track"><div class="fill js-grindfill"></div></div>
+      </div>
+    </div>
+    <div class="ratio">
+      <span class="label">Ratio</span>
+      <div class="stepper">
+        <button class="js-rminus" aria-label="moins">−</button>
+        <div class="rval"><span class="js-ratio">60</span><span class="unit">g/L</span></div>
+        <button class="js-rplus" aria-label="plus">+</button>
+      </div>
+    </div>`;
+
+  const q = s => panelEl.querySelector(s);
+  const P = {
+    method,
+    waterEl: q('.js-water'), grindEl: q('.js-grind'), gramEl: q('.js-gram'),
+    ratioEl: q('.js-ratio'),
+  };
+
+  P.waterScrub = new Scrubber(q('[data-kind="water"]'), {
+    min: WATER_MIN, max: WATER_MAX, step: WATER_STEP, value: state.water, pxPerStep: 2.2,
+    fill: q('.js-waterfill'),
+    onChange(v){ state.water = v; recompute(); },
+    onRelease(){ snapWater(); }
+  });
+  P.grindScrub = new Scrubber(q('[data-kind="grind"]'), {
+    min: COFFEE_MIN, max: COFFEE_MAX, step: 1, value: coffeeFromWater(state.water, state.ratio[method]), pxPerStep: 6,
+    fill: q('.js-grindfill'),
+    onChange(v){
+      state.water = clamp(roundStep(waterFromCoffee(v, state.ratio[method]), WATER_STEP), WATER_MIN, WATER_MAX);
+      recompute();
+    }
+  });
+
+  q('.js-rminus').addEventListener('click', () => changeRatio(method, -RATIO_STEP));
+  q('.js-rplus').addEventListener('click',  () => changeRatio(method, +RATIO_STEP));
+
+  brewPanels.push(P);
+}
+
+/* ---------- Page Personnes ---------- */
+const peopleState = { persons: 2, cup: 250 };
+let peopleRefs = null;
+
+function buildPeople(panelEl){
+  panelEl.innerHTML = `
+    <div class="brand">Mouture</div>
+    <div class="ptitle">Personnes · <span class="js-pmethod">Filtre / V60</span></div>
+    <div class="section">
+      <span class="label">Personnes</span>
+      <div class="pills persons js-persons"></div>
+    </div>
+    <div class="section">
+      <span class="label">Taille de tasse</span>
+      <div class="pills cups js-cups"></div>
+    </div>
+    <div class="cards">
+      <div class="card">
+        <span class="label">Eau</span>
+        <div class="big"><span class="js-pwater">500</span><span class="unit">mL</span></div>
+      </div>
+      <div class="card">
+        <span class="label">Mouture</span>
+        <div class="big">~<span class="js-pgrind">11</span><span class="unit">sec</span></div>
+        <div class="sub">~<span class="js-pgram">30</span> g</div>
+      </div>
+    </div>`;
+
+  const q = s => panelEl.querySelector(s);
+  const personsBox = q('.js-persons'), cupsBox = q('.js-cups');
+  for (let i=1;i<=8;i++){
+    const b = document.createElement('button');
+    b.textContent = i;
+    b.addEventListener('click', () => { peopleState.persons = i; renderPeople(); });
+    personsBox.appendChild(b);
+  }
+  [150,200,250,300].forEach(v => {
+    const b = document.createElement('button');
+    b.textContent = v + ' mL'; b.dataset.cup = v;
+    b.addEventListener('click', () => { peopleState.cup = v; renderPeople(); });
+    cupsBox.appendChild(b);
+  });
+
+  peopleRefs = {
+    method: q('.js-pmethod'), persons: personsBox, cups: cupsBox,
+    water: q('.js-pwater'), grind: q('.js-pgrind'), gram: q('.js-pgram'),
+  };
+  renderPeople();
+}
+
+function renderPeople(){
+  if (!peopleRefs) return;
+  const r = state.ratio.filtre;                 // page Personnes : toujours Filtre / V60
+  peopleRefs.method.textContent = METHOD_NAME.filtre;
+  [...peopleRefs.persons.children].forEach((b,i) =>
+    b.classList.toggle('active', i+1 === peopleState.persons));
+  [...peopleRefs.cups.children].forEach(b =>
+    b.classList.toggle('active', +b.dataset.cup === peopleState.cup));
+
+  const water = peopleState.persons * peopleState.cup;
+  const coffee = (water/1000) * r;
+  peopleRefs.water.textContent = water;
+  peopleRefs.grind.textContent = Math.max(1, Math.round(coffee / FLOW));
+  peopleRefs.gram.textContent = Math.round(coffee);
+}
+
+/* ============================================================
+   CALCUL / SYNCHRONISATION
+   ============================================================ */
+function recompute(){
+  brewPanels.forEach(P => {
+    const r = state.ratio[P.method];
+    const coffee = coffeeFromWater(state.water, r);
+    P.waterEl.textContent = state.water;
+    P.grindEl.textContent = Math.max(1, Math.round(coffee / FLOW));
+    P.gramEl.textContent = Math.round(coffee);
+    P.ratioEl.textContent = r;
+    P.waterScrub.value = state.water;
+    P.grindScrub.value = clamp(coffee, COFFEE_MIN, COFFEE_MAX);
+    P.waterScrub.paint();
+    P.grindScrub.paint();
+  });
+  renderPeople();
+}
+
+function changeRatio(method, d){
+  state.ratio[method] = clamp(state.ratio[method] + d, RATIO_MIN, RATIO_MAX);
+  recompute();
+}
+
+function snapWater(){
+  for (const s of SNAP){
+    if (Math.abs(state.water - s) <= 20){ state.water = s; recompute(); break; }
+  }
+}
+
+/* ============================================================
+   CARROUSEL CUBE 3D + SWIPE BOUCLÉ
+   ============================================================ */
+const deck = document.getElementById('deck');
+const panels = [...deck.querySelectorAll('.panel')];
+const N = panels.length;
+const ANGLE = 20;        // inclinaison cube (deg)
+const THRESH = 0.18;     // fraction de largeur pour valider le swipe
+const DUR = 460;         // durée de l'animation (ms)
+
+let current = 0;
+let drag = 0;            // décalage fractionnaire pendant le geste
+let dragging = false;
+let busy = false;
+let startX = 0;
+
+function relPos(i){
+  const m = (((i - current) % N) + N) % N;
+  return m === 2 ? -1 : m;          // -> -1, 0, +1 sur un anneau de 3
+}
+function render(){
+  panels.forEach((p,i) => {
+    const x = relPos(i) + drag;
+    p.style.transform =
+      `translateX(${x*100}%) rotateY(${-x*ANGLE}deg) scale(${1 - Math.min(Math.abs(x),1)*0.06})`;
+    p.style.opacity = Math.max(0, 1 - Math.abs(x));
+    p.style.pointerEvents = Math.abs(x) < 0.02 ? 'auto' : 'none';
+  });
+}
+
+function animate(dir){
+  if (busy) return;
+  if (dir === 0){            // simple retour
+    busy = true; deck.classList.add('animating'); drag = 0; render();
+    setTimeout(() => { deck.classList.remove('animating'); busy = false; }, DUR);
+    return;
+  }
+  busy = true;
+  deck.classList.add('animating');
+  drag = -dir;               // glisse vers la position cible
+  render();
+  setTimeout(() => {
+    deck.classList.remove('animating');
+    current = (current + dir + N) % N;
+    drag = 0;
+    render();
+    updateDots();
+    busy = false;
+  }, DUR);
+}
+
+function goTo(target){
+  if (busy || target === current) return;
+  const dir = (((target - current) % N) + N) % N === 1 ? 1 : -1;
+  animate(dir);
+}
+
+/* ----- gestes ----- */
+function ptX(e){ return (e.touches ? e.touches[0] : e).clientX; }
+function canSwipe(e){
+  return !e.target.closest('.scrubber') && !e.target.closest('button');
+}
+const onDown = e => {
+  if (busy || !canSwipe(e)) return;
+  dragging = true; startX = ptX(e); drag = 0;
+  deck.classList.remove('animating');
+};
+const onMove = e => {
+  if (!dragging) return;
+  drag = clamp((ptX(e) - startX) / deck.clientWidth, -1, 1);
+  render();
+};
+const onUp = () => {
+  if (!dragging) return;
+  dragging = false;
+  let dir = 0;
+  if (drag <= -THRESH) dir = 1;
+  else if (drag >= THRESH) dir = -1;
+  animate(dir);
+};
+
+deck.addEventListener('touchstart', onDown, {passive:true});
+deck.addEventListener('touchmove', e => { if (dragging){ e.preventDefault(); onMove(e); } }, {passive:false});
+deck.addEventListener('touchend', onUp);
+deck.addEventListener('mousedown', onDown);
+window.addEventListener('mousemove', e => { if (dragging) onMove(e); });
+window.addEventListener('mouseup', onUp);
+window.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') animate(1);
+  else if (e.key === 'ArrowLeft') animate(-1);
+});
+
+/* ----- points de navigation ----- */
+const dotsBox = document.getElementById('dots');
+const dots = [];
+for (let i=0;i<N;i++){
+  const d = document.createElement('button');
+  d.className = 'dot'; d.setAttribute('aria-label', 'page ' + (i+1));
+  d.addEventListener('click', () => goTo(i));
+  dotsBox.appendChild(d); dots.push(d);
+}
+function updateDots(){ dots.forEach((d,i) => d.classList.toggle('active', i === current)); }
+
+/* ============================================================
+   INIT
+   ============================================================ */
+panels.forEach(p => {
+  if (p.hasAttribute('data-people')) buildPeople(p);
+  else buildBrew(p, p.dataset.method);
+});
+recompute();
+render();
+updateDots();
+</script>
+</body>
+</html>
